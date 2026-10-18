@@ -73,57 +73,6 @@ function SisterGameLink({
   )
 }
 
-const SWISH_NUMBER = '46730457930'
-const SWISH_MSG = 'Fika · Party Paths'
-
-/** Official https — Universal Link on phone; download/info page on desktop. */
-const SWISH_HTTPS =
-  `https://app.swish.nu/1/p/sw/?sw=${SWISH_NUMBER}&msg=${encodeURIComponent(SWISH_MSG)}&edit=amt,msg`
-
-/** Native scheme — most reliable “open Swish now” on iOS/Android. */
-const SWISH_APP =
-  'swish://payment?data=' +
-  encodeURIComponent(
-    JSON.stringify({
-      version: 1,
-      payee: { value: SWISH_NUMBER },
-      message: { value: SWISH_MSG },
-    }),
-  )
-
-function openSwishFika(e: { preventDefault: () => void }) {
-  e.preventDefault()
-  const mobile = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent)
-  if (!mobile) {
-    window.open(SWISH_HTTPS, '_blank', 'noopener,noreferrer')
-    return
-  }
-  // Same-tab — target=_blank often blocks the handoff into the Swish app.
-  window.location.href = SWISH_APP
-  window.setTimeout(() => {
-    if (document.visibilityState === 'visible') {
-      window.location.href = SWISH_HTTPS
-    }
-  }, 900)
-}
-
-function FikaLink({
-  ui,
-  compact,
-}: {
-  ui: ReturnType<typeof t>
-  compact?: boolean
-}) {
-  return (
-    <p className={`fika-wrap${compact ? ' compact' : ''}`}>
-      <a className="fika-link" href={SWISH_HTTPS} onClick={openSwishFika}>
-        {ui.fikaCta}
-        <span>{ui.fikaSwish}</span>
-      </a>
-    </p>
-  )
-}
-
 function SisterGameLinks({
   ui,
   compact,
@@ -552,7 +501,6 @@ export default function App() {
             </button>
           </div>
           <SisterGameLinks ui={ui} spotlight />
-          <FikaLink ui={ui} />
           <p className="muted">{ui.freeTier}</p>
         </div>
       )}
@@ -1532,7 +1480,6 @@ function PlayView({
                 </div>
               )}
               <SisterGameLinks ui={ui} compact spotlight />
-              <FikaLink ui={ui} compact />
             </>
           )}
         </>
