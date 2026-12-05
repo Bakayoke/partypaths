@@ -1,3 +1,4 @@
+import { verifySessionToken } from './sessionTokens.js'
 import { customAlphabet } from 'nanoid'
 import {
   applyCorrectPoints,
@@ -601,11 +602,15 @@ export function reconnectSocket(
   code: string,
   playerId: string,
   socketId: string,
+  sessionToken?: unknown,
 ): Room | { error: string } {
   const room = rooms.get(code.toUpperCase().trim())
   if (!room) return { error: 'Rummet finns inte / Room not found' }
   const player = room.players.find((p) => p.id === playerId)
   if (!player) return { error: 'Spelaren hittades inte / Player not found' }
+  if (!verifySessionToken(room, playerId, sessionToken)) {
+    return { error: 'Sessionen finns inte längre – gå med igen / Session not found – join again' }
+  }
   bindSocket(room.code, playerId, socketId)
   touch(room)
   return room
