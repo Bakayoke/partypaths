@@ -1,3 +1,4 @@
+import { createHash, timingSafeEqual } from 'node:crypto'
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import { getRedisUrl } from './persist.js'
@@ -168,7 +169,10 @@ export async function getStatsSnapshot() {
 export function adminTokenOk(token: string | undefined | null) {
   const expected = process.env.ADMIN_STATS_TOKEN?.trim()
   if (!expected || !token) return false
-  return token === expected
+  // Constant-time compare (hash first so lengths always match).
+  const a = createHash('sha256').update(token).digest()
+  const b = createHash('sha256').update(expected).digest()
+  return timingSafeEqual(a, b)
 }
 
 export function renderStatsHtml(snap: Awaited<ReturnType<typeof getStatsSnapshot>>) {

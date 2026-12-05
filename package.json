@@ -10,16 +10,16 @@
     "dev:client": "npm run dev --prefix client",
     "build": "npm install --prefix client && npm run build --prefix client",
     "start": "NODE_ENV=production tsx server/index.ts",
-    "test": "tsx --test server/game/paths.test.ts server/security.test.ts server/rooms.join.test.ts",
+    "test": "npm run typecheck && tsx --test server/game/paths.test.ts server/security.test.ts server/rooms.join.test.ts",
     "deploy:cf": "npm run build && npx wrangler deploy",
-    "cf:security": "node scripts/cf-zone-security.mjs"
+    "cf:security": "node scripts/cf-zone-security.mjs",
+    "typecheck": "tsc --noEmit -p ."
   },
   "dependencies": {
     "@socket.io/redis-adapter": "^8.3.0",
     "@types/cors": "^2.8.19",
     "@types/express": "^5.0.6",
     "@types/node": "^26.1.1",
-    "concurrently": "^10.0.4",
     "cors": "^2.8.6",
     "express": "^5.2.1",
     "nanoid": "^5.1.16",
@@ -29,6 +29,7 @@
     "typescript": "^5.9.3"
   },
   "devDependencies": {
+    "concurrently": "^10.0.4",
     "wrangler": "^4.114.0"
   }
 }
