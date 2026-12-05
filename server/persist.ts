@@ -84,7 +84,7 @@ async function redisBackend(url: string): Promise<Backend> {
     async load() {
       const raw = await client.get(key)
       if (!raw) return null
-      return JSON.parse(typeof raw === 'string' ? raw : raw.toString()) as PersistedSnapshot
+      return JSON.parse(typeof raw === 'string' ? raw : String(raw)) as PersistedSnapshot
     },
     async save(snapshot) {
       const now = Date.now()
@@ -350,7 +350,7 @@ export async function getPlayerPresenceAt(
   try {
     const raw = await redis.hGet(PRESENCE_KEY(c), playerId)
     if (raw == null || raw === '') return null
-    const n = Number(typeof raw === 'string' ? raw : raw.toString())
+    const n = Number(typeof raw === 'string' ? raw : String(raw))
     return Number.isFinite(n) ? n : null
   } catch (e) {
     console.error('getPlayerPresenceAt failed', e)
@@ -379,7 +379,7 @@ export async function loadRoomRecord(code: string): Promise<Room | null> {
   try {
     const raw = await redis.get(ROOM_KEY(c))
     if (!raw) return null
-    return JSON.parse(typeof raw === 'string' ? raw : raw.toString()) as Room
+    return JSON.parse(typeof raw === 'string' ? raw : String(raw)) as Room
   } catch (e) {
     lastError = e instanceof Error ? e.message : 'room load failed'
     console.error('loadRoomRecord failed', e)

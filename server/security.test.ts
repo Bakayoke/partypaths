@@ -2,12 +2,12 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { EventEmitter } from 'node:events'
 import type { Socket } from 'socket.io'
-import { hardenSocket } from './socketGuard.js'
+import { allowCreate, hardenSocket } from './socketGuard.js'
 import { issueSessionToken, sessionTokenFor, verifySessionToken } from './sessionTokens.js'
 
 function fakeSocket() {
   const em = new EventEmitter()
-  const socket = { on: em.on.bind(em) } as unknown as Socket
+  const socket = { on: em.on.bind(em), handshake: { headers: {}, address: '127.0.0.1' } } as unknown as Socket
   hardenSocket(socket)
   return { socket, fire: (event: string, ...args: unknown[]) => em.emit(event, ...args) }
 }
@@ -87,4 +87,24 @@ test('session tokens: survive JSON persistence', () => {
   const token = issueSessionToken(room, 'p1')
   const restored = JSON.parse(JSON.stringify(room)) as typeof room
   assert.equal(verifySessionToken(restored, 'p1', token), true)
+})
+
+test('hardenSocket: floods are dropped with an error ack', () => {
+  const { socket, fire } = fakeSocket()
+  let handled = 0
+  socket.on('reaction', () => {
+    handled++
+  })
+  const replies: unknown[] = []
+  for (let i = 0; i < 200; i++) fire('reaction', {}, (r: unknown) => replies.push(r))
+  assert.ok(handled >= 60 && handled < 80, `handled ${handled}`)
+  assert.ok(replies.length > 100)
+})
+
+test('allowCreate: 10 rooms per IP per minute, then blocked, then open again', () => {
+  const t0 = 1_000_000
+  for (let i = 0; i < 10; i++) assert.equal(allowCreate('9.9.9.9', t0 + i), true)
+  assert.equal(allowCreate('9.9.9.9', t0 + 20), false)
+  assert.equal(allowCreate('8.8.8.8', t0 + 21), true)
+  assert.equal(allowCreate('9.9.9.9', t0 + 61_000), true)
 })
