@@ -1,3 +1,4 @@
+import { captureSessionToken, withSessionToken } from './sessionToken'
 import { io, type Socket } from 'socket.io-client'
 import type { Lang, PublicRoom, Session } from './types'
 
@@ -183,7 +184,8 @@ async function ack<T>(event: string, payload?: unknown): Promise<T> {
       }
 
   return new Promise((resolve, reject) => {
-    s.timeout(12000).emit(event, body, (err: Error | null, res: T) => {
+    s.timeout(12000).emit(event, withSessionToken(body), (err: Error | null, res: T) => {
+      if (!err) captureSessionToken(res, body)
       if (err) reject(err)
       else resolve(res)
     })
