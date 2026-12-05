@@ -48,7 +48,27 @@ import type {
 
 const makeCode = customAlphabet('ABCDEFGHJKLMNPQRSTUVWXYZ', 4)
 const DISCONNECT_GRACE_MS = 60_000
-const HOST_TRANSFER_AFTER_MS = 90_000
+const HOST_TRANSFER_AFTER_MS = 3 * 60_000
+
+/** How long a disconnected player keeps their lobby seat (phone locked, app switched). */
+const LOBBY_SEAT_KEEP_MS = 10 * 60_000
+const seatReleaseTimers = new Map<string, ReturnType<typeof setTimeout>>()
+
+function cancelSeatRelease(key: string) {
+  const t = seatReleaseTimers.get(key)
+  if (t) clearTimeout(t)
+  seatReleaseTimers.delete(key)
+}
+
+function scheduleSeatRelease(key: string, delayMs: number, release: () => void) {
+  cancelSeatRelease(key)
+  const t = setTimeout(() => {
+    seatReleaseTimers.delete(key)
+    release()
+  }, Math.max(0, delayMs))
+  t.unref?.()
+  seatReleaseTimers.set(key, t)
+}
 const ROOM_IDLE_MS = 12 * 60 * 60 * 1000
 const NOTICE_TTL_MS = 45_000
 const SCOREBOARD_MS = 0
@@ -94,6 +114,7 @@ function playerKey(code: string, playerId: string) {
 
 function cancelDisconnectTimer(code: string, playerId: string) {
   const key = playerKey(code, playerId)
+  cancelSeatRelease(key)
   const t = disconnectTimers.get(key)
   if (t) {
     clearTimeout(t)
@@ -221,7 +242,21 @@ function scheduleDisconnectGrace(code: string, playerId: string) {
             })()
           }, HOST_TRANSFER_AFTER_MS - DISCONNECT_GRACE_MS)
         } else if (r.status === 'lobby' || r.status === 'finished') {
-          r.players = r.players.filter((x) => x.id !== playerId)
+          // Keep the seat a while longer so a locked phone can come back.
+          scheduleSeatRelease(key, LOBBY_SEAT_KEEP_MS - DISCONNECT_GRACE_MS, () => {
+            void (async () => {
+              if (localSocketCount(code, playerId) > 0) return
+              const presence = await getPlayerPresenceAt(code, playerId)
+              if (presence != null && presence > graceStartedAt) return
+              const rr = rooms.get(code)
+              if (!rr || (rr.status !== 'lobby' && rr.status !== 'finished')) return
+              const pp = rr.players.find((x) => x.id === playerId)
+              if (!pp || pp.connected) return
+              rr.players = rr.players.filter((x) => x.id !== playerId)
+              touch(rr)
+              onBroadcast?.(rr.code)
+            })()
+          })
         }
         touch(r)
         onBroadcast?.(r.code)
